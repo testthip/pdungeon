@@ -59,6 +59,11 @@ jobs:
             -DANDROID_NDK_ROOT=$ANDROID_NDK_ROOT \
             -DQT_ANDROID_BUILD_ALL_ABIS=OFF
 
+      - name: Use fixed debug keystore
+        run: |
+          mkdir -p ~/.android
+          cp ci/debug.keystore ~/.android/debug.keystore
+
       - name: Build APK
         run: cmake --build build --target apk
 
