@@ -12,7 +12,11 @@ option(PD_TESTMODE "Test button on the skill screen (jump floors, god mode...)" 
 
 file(GLOB PD_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.cpp)
 
-qt_add_executable(PDungeon ${PD_SOURCES} pdungeon.qrc)
+qt_add_executable(PDungeon ${PD_SOURCES})
+
+# Resources: same paths as pdungeon.qrc (:/assets/...), added per target so they are linked into the Android .so
+file(GLOB_RECURSE PD_ASSETS RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS assets/*.png assets/*.pcm)
+qt_add_resources(PDungeon "pdungeon_assets" PREFIX "/" FILES ${PD_ASSETS})
 target_include_directories(PDungeon PRIVATE src)
 target_link_libraries(PDungeon PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
 if(PD_TESTMODE)
