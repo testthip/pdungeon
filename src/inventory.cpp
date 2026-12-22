@@ -67,8 +67,32 @@ Heap* GameView::heapAt(int cell)
     return 0;
 }
 
-void GameView::dropItem(int cell, const Item& it)
+static bool isDoorCell(const Level* lv, int c)
 {
+    int t = lv->map[c];
+    return t == Terrain::DOOR || t == Terrain::OPEN_DOOR || t == Terrain::LOCKED_DOOR || t == Terrain::SECRET_DOOR;
+}
+
+void GameView::dropItem(int cell, const Item& itIn)
+{
+    const Item& it = itIn;
+    // items never lie in a doorway: slide to the nearest ordinary floor cell
+    if (level && cell >= 0 && cell < Level::LENGTH && isDoorCell(level, cell)) {
+        int best = -1, bd = 99;
+        for (int dy = -3; dy <= 3; dy++)
+            for (int dx = -3; dx <= 3; dx++) {
+                int x = cell % Level::WIDTH + dx, y = cell / Level::WIDTH + dy;
+                if (x < 0 || y < 0 || x >= Level::WIDTH || y >= Level::WIDTH)
+                    continue;
+                int c = y * Level::WIDTH + x;
+                if (!level->passable[c] || isDoorCell(level, c) || level->pit[c] || level->secret[c])
+                    continue;
+                int d = dx * dx + dy * dy;
+                if (d < bd) { bd = d; best = c; }
+            }
+        if (best >= 0)
+            cell = best;
+    }
     Heap* h = heapAt(cell);
     if (!h) {
         Heap nh;

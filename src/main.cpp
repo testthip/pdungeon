@@ -27,11 +27,11 @@ Q_DECL_EXPORT int main(int argc, char* argv[])
         * 1000u + (unsigned int)now.time().msec());
 
 #ifdef Q_OS_ANDROID
-    // M7b: the old UI is laid out for a landscape screen; lock landscape until the new portrait UI (M7c).
+    // M7b: allow both portrait and landscape. (The old UI is only tidy in landscape; M7c rebuilds it responsive.)
     QNativeInterface::QAndroidApplication::runOnAndroidMainThread([]() {
         QJniObject act = QNativeInterface::QAndroidApplication::context();
         if (act.isValid())
-            act.callMethod<void>("setRequestedOrientation", "(I)V", 6);   // SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            act.callMethod<void>("setRequestedOrientation", "(I)V", 10);  // SCREEN_ORIENTATION_FULL_SENSOR (portrait + landscape)
     });
 #endif
     GameView view;
