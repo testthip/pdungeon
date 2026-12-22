@@ -113,6 +113,15 @@ protected:
     int vh() const { return (int)(QWidget::height() / zoom() + 0.999f); }
     QRect vrect() const { return QRect(0, 0, vw(), vh()); }
     QPoint mp(QMouseEvent* e) const;
+    // map zoom (pinch / +- buttons): world is drawn scaled by mapZoom
+    float mapZoom;
+    int wvw() const { return (int)(vw() / mapZoom + 0.999f); }
+    int wvh() const { return (int)(vh() / mapZoom + 0.999f); }
+    void setMapZoom(float z);
+    QRect zoomInRect, zoomOutRect;
+    bool pinching;
+    float pinchStartDist, pinchStartZoom;
+    bool event(QEvent* e);
     void mousePressEvent(QMouseEvent* e);
     void mouseMoveEvent(QMouseEvent* e);
     void mouseReleaseEvent(QMouseEvent* e);

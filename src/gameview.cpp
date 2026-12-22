@@ -13,6 +13,8 @@
 #include <QDir>
 #include <QFile>
 #include <QMouseEvent>
+#include <QTouchEvent>
+#include <QtCore/qmath.h>
 #include <QKeyEvent>
 #include <QtCore/QTimerEvent>
 
@@ -30,7 +32,7 @@ GameView::GameView(QWidget* parent)
       level(0), depth(0), battleMode(false), battleT(0), battleDrop(0), vsPending(0), autoLoot(false), lootTarget(-1),
       assetsOk(false), cacheOk(false),
       targetCell(-1), exploring(false),
-      waterT(0.0f), camX(0.0f), camY(0.0f), manualCam(false),
+      waterT(0.0f), camX(0.0f), camY(0.0f), manualCam(false), mapZoom(1.0f), pinching(false), pinchStartDist(0), pinchStartZoom(1),
       pressed(false), dragging(false),
       transT(0.0f), searchT(0.0f), messageT(0.0f),
       lastMs(0), frames(0), fps(0), fpsMs(0),
@@ -45,6 +47,7 @@ GameView::GameView(QWidget* parent)
     killerType = -1; deathDepth = kills = turns = 0;
     gameTime = regenAcc = respawnAcc = 0.0f; nextMobId = 1; fovDirty = false;
 
+    setAttribute(Qt::WA_AcceptTouchEvents, true);
     setAttribute(Qt::WA_OpaquePaintEvent, true);
     setAttribute(Qt::WA_NoSystemBackground, true);
     setFocusPolicy(Qt::StrongFocus);
@@ -386,10 +389,10 @@ void GameView::drawFog(QPainter& p)
         // window: cells on screen + 2 spare on each side
         int firstX = (cx0 >= 0 ? cx0 / TILE : -1 - (-cx0 - 1) / TILE);
         int firstY = (cy0 >= 0 ? cy0 / TILE : -1 - (-cy0 - 1) / TILE);
-        int lastX = (cx0 + vw() - 1) / TILE, lastY = (cy0 + vh() - 1) / TILE;
+        int lastX = (cx0 + wvw() - 1) / TILE, lastY = (cy0 + wvh() - 1) / TILE;
         if (fogHiDirty || firstX < fogWinX || firstY < fogWinY
             || lastX >= fogWinX + fogWinW || lastY >= fogWinY + fogWinH) {
-            int ww = vw() / TILE + 5, wh = vh() / TILE + 5;
+            int ww = wvw() / TILE + 5, wh = wvh() / TILE + 5;
             if (ww > 60) ww = 60;
             if (wh > 60) wh = 60;
             rebuildFogHi(firstX - 2, firstY - 2, ww, wh);
@@ -398,14 +401,14 @@ void GameView::drawFog(QPainter& p)
         int ox = cx0 - fogWinX * TILE, oy = cy0 - fogWinY * TILE;   // >= 0
         int sx = ox / scale, sy = oy / scale;
         int rx = ox - sx * scale, ry = oy - sy * scale;
-        int sw = (vw() + rx) / scale + 1, sh = (vh() + ry) / scale + 1;
+        int sw = (wvw() + rx) / scale + 1, sh = (wvh() + ry) / scale + 1;
         p.drawPixmap(QRect(-rx, -ry, sw * scale, sh * scale), fogHiPix, QRect(sx, sy, sw, sh));
     } else {
         // hard-edged: one pixel per cell, whole cells only
         int ox = cx0 + TILE, oy = cy0 + TILE;             // fog image starts at cell -1
         int sx = ox >= 0 ? ox / TILE : 0, sy = oy >= 0 ? oy / TILE : 0;
         int rx = ox - sx * TILE, ry = oy - sy * TILE;
-        int sw = (vw() + rx) / TILE + 1, sh = (vh() + ry) / TILE + 1;
+        int sw = (wvw() + rx) / TILE + 1, sh = (wvh() + ry) / TILE + 1;
         p.drawPixmap(QRect(-rx, -ry, sw * TILE, sh * TILE), fogPix, QRect(sx, sy, sw, sh));
     }
 }
@@ -1048,8 +1051,8 @@ void GameView::followHero(float dt, bool snap)
         return;
     int px, py;
     heroPixel(px, py);
-    float wantX = px + heroSheet.frameW() / 2 - vw() / 2;
-    float wantY = py + heroSheet.frameH() / 2 - vh() / 2;
+    float wantX = px + heroSheet.frameW() / 2 - wvw() / 2;
+    float wantY = py + heroSheet.frameH() / 2 - wvh() / 2;
     float k = snap ? 1.0f : dt * 6.0f;
     if (k > 1.0f) k = 1.0f;
     camX += (wantX - camX) * k;
@@ -1057,13 +1060,63 @@ void GameView::followHero(float dt, bool snap)
     clampCamera();
 }
 
+void GameView::setMapZoom(float z)
+{
+    if (z < 0.5f) z = 0.5f;
+    if (z > 3.0f) z = 3.0f;
+    float cxm = camX + wvw() / 2.0f, cym = camY + wvh() / 2.0f;
+    mapZoom = z;
+    camX = cxm - wvw() / 2.0f;
+    camY = cym - wvh() / 2.0f;
+    clampCamera();
+    fogHiDirty = true;
+    update();
+}
+
+bool GameView::event(QEvent* ev)
+{
+#if QT_VERSION >= 0x050000
+    if (ev->type() == QEvent::TouchBegin || ev->type() == QEvent::TouchUpdate
+        || ev->type() == QEvent::TouchEnd || ev->type() == QEvent::TouchCancel) {
+        QTouchEvent* te = static_cast<QTouchEvent*>(ev);
+        const QList<QTouchEvent::TouchPoint>& pts = te->touchPoints();
+        if (pts.size() >= 2 && !invOpen && !choiceMode) {
+            QPointF d = pts[0].pos() - pts[1].pos();
+            float dist = (float)qSqrt(d.x() * d.x() + d.y() * d.y());
+            if (!pinching) {
+                pinching = true;
+                pinchStartDist = dist > 1 ? dist : 1;
+                pinchStartZoom = mapZoom;
+                pressed = false;
+                dragging = false;
+            } else {
+                setMapZoom(pinchStartZoom * dist / pinchStartDist);
+            }
+            ev->accept();
+            return true;
+        }
+        if (pts.size() < 2 && pinching) {
+            if (ev->type() == QEvent::TouchEnd || ev->type() == QEvent::TouchCancel)
+                pinching = false;
+            pressed = false;
+            dragging = false;
+            ev->accept();
+            return true;
+        }
+        if (ev->type() == QEvent::TouchEnd || ev->type() == QEvent::TouchCancel)
+            pinching = false;
+    }
+#endif
+    return QWidget::event(ev);
+}
+
 void GameView::clampCamera()
 {
     const int worldW = Level::WIDTH * TILE;
     const int worldH = Level::HEIGHT * TILE;
     const int margin = TILE * 2;
-    float maxX = worldW - vw() + margin;
-    float maxY = worldH - vh() + margin;
+    float maxX = worldW - wvw() + margin;
+    float maxY = worldH - wvh() + margin;
     if (camX < -margin) camX = -margin;
     if (camY < -margin) camY = -margin;
     if (camX > maxX) camX = maxX;
@@ -1093,8 +1146,8 @@ void GameView::mouseMoveEvent(QMouseEvent* e)
         dragging = true;
     if (dragging) {
         QPoint step = mp(e) - lastPos;
-        camX -= step.x();
-        camY -= step.y();
+        camX -= step.x() / mapZoom;
+        camY -= step.y() / mapZoom;
         manualCam = true;
         clampCamera();
     }
@@ -1168,6 +1221,8 @@ void GameView::mouseReleaseEvent(QMouseEvent* e)
         toggleAutoFight();
         return;
     }
+    if (zoomInRect.contains(mp(e))) { setMapZoom(mapZoom * 1.25f); return; }
+    if (zoomOutRect.contains(mp(e))) { setMapZoom(mapZoom / 1.25f); return; }
     if (bagRect.contains(mp(e))) {
         openInventory();
         return;
@@ -1209,8 +1264,8 @@ void GameView::mouseReleaseEvent(QMouseEvent* e)
         travelToStairs();
         return;
     }
-    int wx = (int)(mp(e).x() + camX);
-    int wy = (int)(mp(e).y() + camY);
+    int wx = (int)(mp(e).x() / mapZoom + camX);
+    int wy = (int)(mp(e).y() / mapZoom + camY);
     if (wx < 0 || wy < 0)
         return;
     int cx = wx / TILE, cy = wy / TILE;
@@ -1270,11 +1325,13 @@ void GameView::paintEvent(QPaintEvent*)
         return;
     }
 
+    p.save();
+    p.scale(mapZoom, mapZoom);
     int t0 = clock.elapsed();
     const int region = level->region() < REGIONS ? level->region() : REGIONS - 1;
     const int cx0 = (int)camX, cy0 = (int)camY;
     int firstX = cx0 / TILE - 1, firstY = cy0 / TILE - 1;
-    int lastX = (cx0 + vw()) / TILE + 1, lastY = (cy0 + vh()) / TILE + 1;
+    int lastX = (cx0 + wvw()) / TILE + 1, lastY = (cy0 + wvh()) / TILE + 1;
     if (firstX < 0) firstX = 0;
     if (firstY < 0) firstY = 0;
     if (lastX >= Level::WIDTH) lastX = Level::WIDTH - 1;
@@ -1299,7 +1356,7 @@ void GameView::paintEvent(QPaintEvent*)
 
     // terrain: one blit from the cache, or tile by tile if the cache failed
     if (cacheOk) {
-        QRect src(cx0, cy0, vw(), vh());
+        QRect src(cx0, cy0, wvw(), wvh());
         QRect inside = src.intersected(terrainCache.rect());
         if (!inside.isEmpty())
             p.drawPixmap(inside.x() - cx0, inside.y() - cy0, terrainCache,
@@ -1371,6 +1428,7 @@ void GameView::paintEvent(QPaintEvent*)
     drawFloats(p, cx0, cy0);
     int t3 = clock.elapsed();
 
+    p.restore();
     warmText();
     drawHud(p);
     if (invOpen)
@@ -1510,6 +1568,20 @@ static QString tenths(int v)
 
 void GameView::drawHud(QPainter& p)
 {
+    if (!invOpen && !choiceMode) {
+        zoomInRect = QRect(vw() - 46, vh() / 2 - 50, 40, 40);
+        zoomOutRect = QRect(vw() - 46, vh() / 2 + 6, 40, 40);
+        p.setPen(QColor(255, 255, 255, 200));
+        p.setBrush(QColor(0, 0, 0, 120));
+        p.drawRect(zoomInRect);
+        p.drawRect(zoomOutRect);
+        p.drawLine(zoomInRect.center().x() - 10, zoomInRect.center().y(), zoomInRect.center().x() + 10, zoomInRect.center().y());
+        p.drawLine(zoomInRect.center().x(), zoomInRect.center().y() - 10, zoomInRect.center().x(), zoomInRect.center().y() + 10);
+        p.drawLine(zoomOutRect.center().x() - 10, zoomOutRect.center().y(), zoomOutRect.center().x() + 10, zoomOutRect.center().y());
+        p.setBrush(Qt::NoBrush);
+    } else {
+        zoomInRect = zoomOutRect = QRect();
+    }
     // top bar: HP bar | floor + level | fps | quit
     p.fillRect(0, 0, vw(), 34, QColor(0, 0, 0, 150));
     modeRect = QRect(150, 0, vw() - 220, 40);
