@@ -5,6 +5,12 @@
 #ifdef Q_OS_SYMBIAN
 #include <QtGui/QDesktopWidget>
 #endif
+#ifdef Q_OS_ANDROID
+#include <QJniObject>
+#include <QCoreApplication>
+#include <QtCore/qnativeinterface.h>
+#include <functional>
+#endif
 #include "gameview.h"
 #include "rng.h"
 
@@ -20,6 +26,14 @@ Q_DECL_EXPORT int main(int argc, char* argv[])
 #endif
         * 1000u + (unsigned int)now.time().msec());
 
+#ifdef Q_OS_ANDROID
+    // M7b: the old UI is laid out for a landscape screen; lock landscape until the new portrait UI (M7c).
+    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([]() {
+        QJniObject act = QNativeInterface::QAndroidApplication::context();
+        if (act.isValid())
+            act.callMethod<void>("setRequestedOrientation", "(I)V", 6);   // SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    });
+#endif
     GameView view;
     view.setWindowTitle("PDungeon");
 #ifdef Q_OS_SYMBIAN
