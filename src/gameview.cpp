@@ -9,6 +9,9 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QPainter>
+#include <QImageReader>
+#include <QDir>
+#include <QFile>
 #include <QMouseEvent>
 #include <QKeyEvent>
 #include <QtCore/QTimerEvent>
@@ -95,6 +98,16 @@ GameView::~GameView()
 void GameView::loadAssets()
 {
     bool ok = true;
+    {   // diagnostics (shown only if something fails to load)
+        QImageReader rd(":/assets/tiles0.png");
+        QImage probe = rd.read();
+        assetDiag = QString("exists=%1 dirCount=%2 readErr=[%3] null=%4 qt=%5 ")
+            .arg(QFile::exists(":/assets/tiles0.png") ? 1 : 0)
+            .arg(QDir(":/assets").count())
+            .arg(rd.errorString())
+            .arg(probe.isNull() ? 1 : 0)
+            .arg(QString::fromLatin1(qVersion()));
+    }
     for (int r = 0; r < REGIONS; r++) {
         if (!tiles[r].load(QString(":/assets/tiles%1.png").arg(r), 16, 16, SCALE)) {
             ok = false; assetError += QString("tiles%1 ").arg(r);
@@ -1247,7 +1260,7 @@ void GameView::paintEvent(QPaintEvent*)
 
     if (!assetsOk) {
         p.setPen(Qt::white);
-        p.drawText(rect(), Qt::AlignCenter, QString::fromUtf8("โหลดภาพไม่ได้: ") + assetError);
+        p.drawText(rect().adjusted(8, 8, -8, -8), Qt::AlignCenter | Qt::TextWordWrap, QString::fromUtf8("โหลดภาพไม่ได้: ") + assetDiag + assetError);
         return;
     }
 

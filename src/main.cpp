@@ -10,6 +10,9 @@
 
 Q_DECL_EXPORT int main(int argc, char* argv[])
 {
+#ifdef Q_OS_ANDROID
+    Q_INIT_RESOURCE(pdungeon);
+#endif
     QApplication app(argc, argv);
     QDateTime now = QDateTime::currentDateTime();
     Random::seed((unsigned int)

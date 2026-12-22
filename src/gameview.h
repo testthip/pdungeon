@@ -478,6 +478,7 @@ public:
     Sheet tiles[REGIONS], water[REGIONS], heroSheet;
     bool assetsOk;
     QString assetError;
+    QString assetDiag;
 
     bool fov[Level::LENGTH];
     bool allowed[Level::LENGTH];
