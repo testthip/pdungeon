@@ -106,6 +106,13 @@ public:
 
 protected:
     void paintEvent(QPaintEvent* e);
+    // Virtual canvas: on a narrow (portrait) screen the whole UI is drawn zoomed out so the
+    // old landscape layout still fits. Landscape / wide screens: zoom 1.
+    float zoom() const { int w = QWidget::width(); return w < 600 ? w / 600.0f : 1.0f; }
+    int vw() const { return (int)(QWidget::width() / zoom() + 0.999f); }
+    int vh() const { return (int)(QWidget::height() / zoom() + 0.999f); }
+    QRect vrect() const { return QRect(0, 0, vw(), vh()); }
+    QPoint mp(QMouseEvent* e) const;
     void mousePressEvent(QMouseEvent* e);
     void mouseMoveEvent(QMouseEvent* e);
     void mouseReleaseEvent(QMouseEvent* e);

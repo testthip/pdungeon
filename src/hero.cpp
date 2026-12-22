@@ -284,7 +284,7 @@ static const char* TEST_NAMES[20] = {
 // 3 columns x 4 rows, smaller than the skill grid so 12 buttons fit
 QRect GameView::testCellRect(int i) const
 {
-    int w = (width() - 50) / 4, h = 42;
+    int w = (vw() - 50) / 4, h = 42;
     return QRect(10 + (i / 5) * (w + 10), 44 + (i % 5) * (h + 4), w, h);
 }
 
@@ -340,8 +340,8 @@ void GameView::warpToBoss()
 
 void GameView::drawTestPanel(QPainter& p)
 {
-    p.fillRect(rect(), QColor(40, 0, 0, 225));
-    drawCachedText(p, 2, QRect(0, 4, width(), 34), QString::fromUtf8("โหมดเทสต์ · ชั้น %1").arg(depth),
+    p.fillRect(vrect(), QColor(40, 0, 0, 225));
+    drawCachedText(p, 2, QRect(0, 4, vw(), 34), QString::fromUtf8("โหมดเทสต์ · ชั้น %1").arg(depth),
                    QColor(255, 160, 140), 21, true, Qt::AlignCenter);
     for (int i = 0; i < 20; i++) {
         QRect r = testCellRect(i);
@@ -553,23 +553,23 @@ void GameView::trainSkills(int exp)
 // skill screen: 2 columns x 4 rows, then the auto and close buttons
 QRect GameView::skillCellRect(int i) const
 {
-    int w = (width() - 30) / 2, h = 40;
+    int w = (vw() - 30) / 2, h = 40;
     return QRect(10 + (i / 5) * (w + 10), 78 + (i % 5) * (h + 3), w, h);
 }
 
-QRect GameView::skillAutoRect() const { return QRect(10, height() - 52, width() / 2 - 15, 46); }
-QRect GameView::skillCloseRect() const { return QRect(width() / 2 + 5, height() - 52, width() / 2 - 15, 46); }
+QRect GameView::skillAutoRect() const { return QRect(10, vh() - 52, vw() / 2 - 15, 46); }
+QRect GameView::skillCloseRect() const { return QRect(vw() / 2 + 5, vh() - 52, vw() / 2 - 15, 46); }
 
 void GameView::drawSkills(QPainter& p)
 {
-    p.fillRect(rect(), QColor(0, 0, 0, 215));
+    p.fillRect(vrect(), QColor(0, 0, 0, 215));
     if (TESTMODE_ON) {
         p.fillRect(testBtnRect(), QColor(150, 40, 40));
         drawCachedText(p, 14, testBtnRect(), QString::fromUtf8("โหมดเทสต์"), Qt::white, 14, true, Qt::AlignCenter);
     }
-    drawCachedText(p, 2, QRect(0, 2, width(), 32), QString::fromUtf8("สกิล · เลเวล %1").arg(heroLvl),
+    drawCachedText(p, 2, QRect(0, 2, vw(), 32), QString::fromUtf8("สกิล · เลเวล %1").arg(heroLvl),
                    QColor(255, 230, 160), 21, true, Qt::AlignCenter);
-    drawCachedText(p, 3, QRect(0, 34, width(), 40),
+    drawCachedText(p, 3, QRect(0, 34, vw(), 40),
                    QString::fromUtf8("EXP ที่ได้จะไหลเข้าสกิลที่ฝึก · แตะสกิลเพื่อสลับ ปิด → ฝึก → เน้น (x2)\n"
                                      "อัตโนมัติ = แบ่งให้สกิลที่ใช้จริงบ่อยๆ"),
                    QColor(200, 190, 170), 13, false, Qt::AlignCenter);
@@ -661,27 +661,27 @@ QRect GameView::choiceRect(int i) const
 {
     int n = choiceOpts.size();
     int gap = 8;
-    int w = (width() - 20 - gap * (n - 1)) / n;
-    int top = 110, h = height() - top - 16;
+    int w = (vw() - 20 - gap * (n - 1)) / n;
+    int top = 110, h = vh() - top - 16; if (h > 320) h = 320;
     return QRect(10 + i * (w + gap), top, w, h);
 }
 
 QRect GameView::floorCellRect(int d) const
 {
     int i = d - 1, cols = 7, gap = 6;
-    int w = (width() - 20 - gap * (cols - 1)) / cols, h = 50;
+    int w = (vw() - 20 - gap * (cols - 1)) / cols, h = 50;
     return QRect(10 + (i % cols) * (w + gap), 80 + (i / cols) * (h + gap), w, h);
 }
 
 QRect GameView::floorCloseRect() const
 {
-    return QRect(width() - 100, 40, 90, 32);
+    return QRect(vw() - 100, 40, 90, 32);
 }
 
 void GameView::drawFloors(QPainter& p)
 {
-    p.fillRect(rect(), QColor(0, 0, 0, 205));
-    drawCachedText(p, 2, QRect(0, 40, width(), 34), QString::fromUtf8("เดินทางไปชั้น"), QColor(255, 230, 160), 21, true, Qt::AlignCenter);
+    p.fillRect(vrect(), QColor(0, 0, 0, 205));
+    drawCachedText(p, 2, QRect(0, 40, vw(), 34), QString::fromUtf8("เดินทางไปชั้น"), QColor(255, 230, 160), 21, true, Qt::AlignCenter);
     p.fillRect(floorCloseRect(), QColor(120, 30, 30, 230));
     drawCachedText(p, 3, floorCloseRect(), QString::fromUtf8("ปิด"), Qt::white, 17, true, Qt::AlignCenter);
     for (int d = 1; d <= MAX_DEPTH; d++) {
@@ -695,7 +695,7 @@ void GameView::drawFloors(QPainter& p)
         if (seenFloor && d % 5 == 0)
             drawCachedText(p, 5, QRect(r.left(), r.bottom() - 18, r.width(), 16), QString::fromUtf8("บอส"), QColor(255, 120, 100), 12, true, Qt::AlignCenter);
     }
-    drawCachedText(p, 6, QRect(0, height() - 30, width(), 26),
+    drawCachedText(p, 6, QRect(0, vh() - 30, vw(), 26),
                    QString::fromUtf8("แตะชั้นที่เคยไปแล้ว · เดินเองจนถึง หยุดเมื่อเจอศัตรู"),
                    QColor(200, 190, 170), 14, false, Qt::AlignCenter);
 }
@@ -746,18 +746,18 @@ int GameView::seedCount(int kind) const
 
 QRect GameView::alchSeedRect(int i) const
 {
-    int w = (width() - 20 - 6 * 6) / 7;
+    int w = (vw() - 20 - 6 * 6) / 7;
     return QRect(10 + i * (w + 6), 150, w, 70);
 }
-QRect GameView::alchSlotRect(int i) const { return QRect(width() / 2 - 150 + i * 104, 62, 92, 58); }
-QRect GameView::alchBrewRect() const { return QRect(width() / 2 - 150, 250, 140, 48); }
-QRect GameView::alchClearRect() const { return QRect(width() / 2 + 10, 250, 140, 48); }
-QRect GameView::alchCloseRect() const { return QRect(width() - 100, 4, 90, 32); }
+QRect GameView::alchSlotRect(int i) const { return QRect(vw() / 2 - 150 + i * 104, 62, 92, 58); }
+QRect GameView::alchBrewRect() const { return QRect(vw() / 2 - 150, 250, 140, 48); }
+QRect GameView::alchClearRect() const { return QRect(vw() / 2 + 10, 250, 140, 48); }
+QRect GameView::alchCloseRect() const { return QRect(vw() - 100, 4, 90, 32); }
 
 void GameView::drawAlchemy(QPainter& p)
 {
-    p.fillRect(rect(), QColor(0, 0, 0, 215));
-    drawCachedText(p, 2, QRect(10, 4, width() - 120, 32), QString::fromUtf8("หม้อเล่นแร่แปรธาตุ · ใส่เมล็ด 3 เม็ดเพื่อต้มยา"),
+    p.fillRect(vrect(), QColor(0, 0, 0, 215));
+    drawCachedText(p, 2, QRect(10, 4, vw() - 120, 32), QString::fromUtf8("หม้อเล่นแร่แปรธาตุ · ใส่เมล็ด 3 เม็ดเพื่อต้มยา"),
                    QColor(255, 230, 160), 19, true, Qt::AlignLeft | Qt::AlignVCenter);
     p.fillRect(alchCloseRect(), QColor(120, 30, 30, 230));
     drawCachedText(p, 3, alchCloseRect(), QString::fromUtf8("ปิด"), Qt::white, 17, true, Qt::AlignCenter);
@@ -769,7 +769,7 @@ void GameView::drawAlchemy(QPainter& p)
         QString t = alchSel[i] >= 0 ? QString::fromUtf8(itemInfo(alchSel[i]).name) : QString::fromUtf8("ว่าง");
         drawCachedText(p, 4 + i, r, t, alchSel[i] >= 0 ? Qt::white : QColor(120, 120, 120), 15, true, Qt::AlignCenter);
     }
-    drawCachedText(p, 8, QRect(10, 124, width() - 20, 24), QString::fromUtf8("แตะเมล็ดที่มีเพื่อใส่ลงหม้อ"),
+    drawCachedText(p, 8, QRect(10, 124, vw() - 20, 24), QString::fromUtf8("แตะเมล็ดที่มีเพื่อใส่ลงหม้อ"),
                    QColor(200, 190, 170), 14, false, Qt::AlignCenter);
     for (int i = 0; i < 7; i++) {
         int k = IK_SEED_FIRST + i;
@@ -789,7 +789,7 @@ void GameView::drawAlchemy(QPainter& p)
     drawCachedText(p, 30, alchBrewRect(), QString::fromUtf8("ต้มยา"), full ? Qt::white : QColor(140, 140, 140), 20, true, Qt::AlignCenter);
     p.fillRect(alchClearRect(), QColor(90, 60, 30, 230));
     drawCachedText(p, 31, alchClearRect(), QString::fromUtf8("เอาออก"), Qt::white, 20, true, Qt::AlignCenter);
-    drawCachedText(p, 32, QRect(10, 306, width() - 20, 40),
+    drawCachedText(p, 32, QRect(10, 306, vw() - 20, 40),
                    QString::fromUtf8("เมล็ดชนิดเดียวกัน 3 เม็ดได้ยาของชนิดนั้น · ผสมต่างชนิดมีโอกาสได้ยาสุ่ม"),
                    QColor(200, 190, 170), 14, false, Qt::AlignCenter);
 }
@@ -865,7 +865,7 @@ void GameView::warmChoiceCards()
     if (k < 18) {                                   // the 9 god cards: name + description (4 cards on screen)
         if (heroLvl < 2 || godOffered) return;
         const Perk& pk = GODS[k / 2];
-        const int w = (width() - 20 - 8 * 3) / 4, h = height() - 110 - 16;
+        const int w = (vw() - 20 - 8 * 3) / 4, h = vh() - 110 - 16;
         if (k % 2 == 0)
             textPixmap(QString::fromUtf8(pk.name), QColor(255, 220, 120), w - 8, 34, 17, true, Qt::AlignHCenter | Qt::AlignVCenter, false);
         else
@@ -874,7 +874,7 @@ void GameView::warmChoiceCards()
     } else if (k < 22) {                            // the two subclass cards of this class
         if (depth < 4 || subClass != 0) return;
         const Perk& pk = SUBS[heroClass * 2 + 1 + (k - 18) / 2];
-        const int w = (width() - 20 - 8) / 2, h = height() - 110 - 16;
+        const int w = (vw() - 20 - 8) / 2, h = vh() - 110 - 16;
         if (k % 2 == 0)
             textPixmap(QString::fromUtf8(pk.name), QColor(255, 220, 120), w - 8, 34, 19, true, Qt::AlignHCenter | Qt::AlignVCenter, false);
         else
@@ -883,7 +883,7 @@ void GameView::warmChoiceCards()
     } else if (k < 36) {                            // Battle World weapon cards (3 on screen)
         if (!battleMode) return;
         const Perk& pk = VSW[(k - 22) / 2];
-        const int w = (width() - 20 - 8 * 2) / 3, h = height() - 110 - 16;
+        const int w = (vw() - 20 - 8 * 2) / 3, h = vh() - 110 - 16;
         if (k % 2 == 0)
             textPixmap(QString::fromUtf8(pk.name) + QString::fromUtf8("  Lv 1"), QColor(255, 220, 120), w - 8, 34, 19, true, Qt::AlignHCenter | Qt::AlignVCenter, false);
         else
@@ -899,12 +899,12 @@ void GameView::warmChoiceCards()
 
 void GameView::drawStatus(QPainter& p)
 {
-    p.fillRect(rect(), QColor(0, 0, 0, 225));
+    p.fillRect(vrect(), QColor(0, 0, 0, 225));
     QString who = className(heroClass) + QString::fromUtf8(" · ") + raceName(race);
     if (subClass > 0) who += QString::fromUtf8(" · ") + subNameOf(subClass);
-    drawCachedText(p, 2, QRect(10, 4, width() - 120, 32), QString::fromUtf8("สถานะตัวละคร · ") + who,
+    drawCachedText(p, 2, QRect(10, 4, vw() - 120, 32), QString::fromUtf8("สถานะตัวละคร · ") + who,
                    QColor(255, 230, 160), 19, true, Qt::AlignLeft | Qt::AlignVCenter);
-    QRect cr(width() - 100, 4, 90, 32);
+    QRect cr(vw() - 100, 4, 90, 32);
     p.fillRect(cr, QColor(120, 30, 30, 230));
     drawCachedText(p, 3, cr, QString::fromUtf8("ปิด"), Qt::white, 17, true, Qt::AlignCenter);
 
@@ -952,11 +952,11 @@ void GameView::drawStatus(QPainter& p)
 
     int y = 44;
     for (int i = 0; i < L.size(); i++, y += 30)
-        drawCachedText(p, 100 + i, QRect(12, y, width() / 2 + 40, 28), L[i], i == 2 && enc > 0 ? QColor(255, 170, 120) : Qt::white, 15, i == 0, Qt::AlignLeft | Qt::AlignVCenter);
+        drawCachedText(p, 100 + i, QRect(12, y, vw() / 2 + 40, 28), L[i], i == 2 && enc > 0 ? QColor(255, 170, 120) : Qt::white, 15, i == 0, Qt::AlignLeft | Qt::AlignVCenter);
     y = 44;
     for (int i = 0; i < R.size() && i < 10; i++, y += 28)
-        drawCachedText(p, 130 + i, QRect(width() / 2 + 60, y, width() / 2 - 70, 26), R[i], i == 0 ? QColor(255, 230, 160) : Qt::white, 15, i == 0, Qt::AlignLeft | Qt::AlignVCenter);
-    drawCachedText(p, 150, QRect(10, height() - 34, width() - 20, 28),
+        drawCachedText(p, 130 + i, QRect(vw() / 2 + 60, y, vw() / 2 - 70, 26), R[i], i == 0 ? QColor(255, 230, 160) : Qt::white, 15, i == 0, Qt::AlignLeft | Qt::AlignVCenter);
+    drawCachedText(p, 150, QRect(10, vh() - 34, vw() - 20, 28),
                    QString::fromUtf8("ฝึกสกิล \"สู้\" ทุก 4 เลเวล แรง +1 · ยาเพิ่มแรงก็ได้"),
                    QColor(200, 190, 170), 13, false, Qt::AlignCenter);
 }
@@ -983,7 +983,7 @@ void GameView::drawChoice(QPainter& p)
         drawTestPanel(p);
         return;
     }
-    p.fillRect(rect(), QColor(0, 0, 0, 190));
+    p.fillRect(vrect(), QColor(0, 0, 0, 190));
     QString title, sub;
     if (choiceMode == CHOOSE_VS) {
         title = QString::fromUtf8("เลเวลอัป! เลือกอาวุธ");
@@ -1015,8 +1015,8 @@ void GameView::drawChoice(QPainter& p)
         title = QString::fromUtf8("เลือกลักษณะประจำตัว (สุ่มมา 3 แบบ)");
         sub = className(heroClass) + QString::fromUtf8(" · ") + raceName(race);
     }
-    drawCachedText(p, 2, QRect(0, 44, width(), 34), title, QColor(255, 230, 160), 21, true, Qt::AlignCenter);
-    drawCachedText(p, 3, QRect(0, 76, width(), 24), sub, QColor(200, 190, 170), 15, false, Qt::AlignCenter);
+    drawCachedText(p, 2, QRect(0, 44, vw(), 34), title, QColor(255, 230, 160), 21, true, Qt::AlignCenter);
+    drawCachedText(p, 3, QRect(0, 76, vw(), 24), sub, QColor(200, 190, 170), 15, false, Qt::AlignCenter);
 
     for (int i = 0; i < choiceOpts.size(); i++) {
         QRect r = choiceRect(i);

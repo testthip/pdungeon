@@ -213,7 +213,7 @@ void GameView::drawHeaps(QPainter& p, int cx0, int cy0)
             continue;
         int x = (h.pos % Level::WIDTH) * TILE - cx0;
         int y = (h.pos / Level::WIDTH) * TILE - cy0;
-        if (x < -TILE || y < -TILE || x > width() || y > height())
+        if (x < -TILE || y < -TILE || x > vw() || y > vh())
             continue;
         itemSheet.draw(p, x, y, h.bones ? 0 : itemImage(h.items.last()), false);   // 0 = bones
     }
@@ -265,8 +265,8 @@ Item* GameView::slotItem(int i)
 
 void GameView::drawInventory(QPainter& p)
 {
-    p.fillRect(rect(), QColor(0, 0, 0, 150));
-    invPanel = QRect(10, 38, width() - 20, height() - 46);
+    p.fillRect(vrect(), QColor(0, 0, 0, 150));
+    invPanel = QRect(10, 38, vw() - 20, vh() - 46);
     const QRect& pn = invPanel;
     p.fillRect(pn, QColor(48, 38, 28, 245));
     p.setPen(QColor(120, 95, 60));

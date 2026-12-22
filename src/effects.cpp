@@ -408,7 +408,7 @@ void GameView::drawClouds(QPainter& p, int cx0, int cy0)
     for (int cell = 0; cell < Level::LENGTH; cell++) {
         if (!fov[cell]) continue;
         int x = (cell % Level::WIDTH) * TILE - cx0, y = (cell / Level::WIDTH) * TILE - cy0;
-        if (x < -TILE || y < -TILE || x > width() || y > height()) continue;
+        if (x < -TILE || y < -TILE || x > vw() || y > vh()) continue;
         for (int g = 0; g < 3; g++) {
             int v = blob[GT[g]][cell];
             if (v <= 0) continue;
@@ -706,7 +706,7 @@ void GameView::drawEffectsOverlay(QPainter& p, int cx0, int cy0)
     if (earthPos >= 0 && earthArmor > 0) b << QString::fromUtf8("เกราะราก %1").arg(earthArmor);
     if (sunPos >= 0) b << QString::fromUtf8("ตะวัน");
     if (!b.isEmpty())
-        drawCachedText(p, 22, QRect(6, 50, width() - 12, 20), b.join(QString::fromUtf8(" · ")),
+        drawCachedText(p, 22, QRect(6, 50, vw() - 12, 20), b.join(QString::fromUtf8(" · ")),
                        QColor(160, 220, 255), 14, true, Qt::AlignLeft | Qt::AlignVCenter);
 }
 

@@ -386,10 +386,10 @@ void GameView::drawFog(QPainter& p)
         // window: cells on screen + 2 spare on each side
         int firstX = (cx0 >= 0 ? cx0 / TILE : -1 - (-cx0 - 1) / TILE);
         int firstY = (cy0 >= 0 ? cy0 / TILE : -1 - (-cy0 - 1) / TILE);
-        int lastX = (cx0 + width() - 1) / TILE, lastY = (cy0 + height() - 1) / TILE;
+        int lastX = (cx0 + vw() - 1) / TILE, lastY = (cy0 + vh() - 1) / TILE;
         if (fogHiDirty || firstX < fogWinX || firstY < fogWinY
             || lastX >= fogWinX + fogWinW || lastY >= fogWinY + fogWinH) {
-            int ww = width() / TILE + 5, wh = height() / TILE + 5;
+            int ww = vw() / TILE + 5, wh = vh() / TILE + 5;
             if (ww > 60) ww = 60;
             if (wh > 60) wh = 60;
             rebuildFogHi(firstX - 2, firstY - 2, ww, wh);
@@ -398,14 +398,14 @@ void GameView::drawFog(QPainter& p)
         int ox = cx0 - fogWinX * TILE, oy = cy0 - fogWinY * TILE;   // >= 0
         int sx = ox / scale, sy = oy / scale;
         int rx = ox - sx * scale, ry = oy - sy * scale;
-        int sw = (width() + rx) / scale + 1, sh = (height() + ry) / scale + 1;
+        int sw = (vw() + rx) / scale + 1, sh = (vh() + ry) / scale + 1;
         p.drawPixmap(QRect(-rx, -ry, sw * scale, sh * scale), fogHiPix, QRect(sx, sy, sw, sh));
     } else {
         // hard-edged: one pixel per cell, whole cells only
         int ox = cx0 + TILE, oy = cy0 + TILE;             // fog image starts at cell -1
         int sx = ox >= 0 ? ox / TILE : 0, sy = oy >= 0 ? oy / TILE : 0;
         int rx = ox - sx * TILE, ry = oy - sy * TILE;
-        int sw = (width() + rx) / TILE + 1, sh = (height() + ry) / TILE + 1;
+        int sw = (vw() + rx) / TILE + 1, sh = (vh() + ry) / TILE + 1;
         p.drawPixmap(QRect(-rx, -ry, sw * TILE, sh * TILE), fogPix, QRect(sx, sy, sw, sh));
     }
 }
@@ -1048,8 +1048,8 @@ void GameView::followHero(float dt, bool snap)
         return;
     int px, py;
     heroPixel(px, py);
-    float wantX = px + heroSheet.frameW() / 2 - width() / 2;
-    float wantY = py + heroSheet.frameH() / 2 - height() / 2;
+    float wantX = px + heroSheet.frameW() / 2 - vw() / 2;
+    float wantY = py + heroSheet.frameH() / 2 - vh() / 2;
     float k = snap ? 1.0f : dt * 6.0f;
     if (k > 1.0f) k = 1.0f;
     camX += (wantX - camX) * k;
@@ -1062,8 +1062,8 @@ void GameView::clampCamera()
     const int worldW = Level::WIDTH * TILE;
     const int worldH = Level::HEIGHT * TILE;
     const int margin = TILE * 2;
-    float maxX = worldW - width() + margin;
-    float maxY = worldH - height() + margin;
+    float maxX = worldW - vw() + margin;
+    float maxY = worldH - vh() + margin;
     if (camX < -margin) camX = -margin;
     if (camY < -margin) camY = -margin;
     if (camX > maxX) camX = maxX;
@@ -1072,28 +1072,33 @@ void GameView::clampCamera()
 
 // ------------------------------------------------------------------ input
 
+QPoint GameView::mp(QMouseEvent* e) const
+{
+    return QPoint((int)(e->pos().x() / zoom()), (int)(e->pos().y() / zoom()));
+}
+
 void GameView::mousePressEvent(QMouseEvent* e)
 {
     pressed = true;
     dragging = false;
-    pressPos = lastPos = e->pos();
+    pressPos = lastPos = mp(e);
 }
 
 void GameView::mouseMoveEvent(QMouseEvent* e)
 {
     if (!pressed || invOpen)
         return;
-    QPoint d = e->pos() - pressPos;
+    QPoint d = mp(e) - pressPos;
     if (!dragging && (d.x() * d.x() + d.y() * d.y()) > 14 * 14)
         dragging = true;
     if (dragging) {
-        QPoint step = e->pos() - lastPos;
+        QPoint step = mp(e) - lastPos;
         camX -= step.x();
         camY -= step.y();
         manualCam = true;
         clampCamera();
     }
-    lastPos = e->pos();
+    lastPos = mp(e);
 }
 
 void GameView::mouseReleaseEvent(QMouseEvent* e)
@@ -1105,20 +1110,20 @@ void GameView::mouseReleaseEvent(QMouseEvent* e)
         return;
     // full-screen panels sit on top of the top bar: their own buttons (e.g. "close") come first
     if (choiceMode == CHOOSE_ALCHEMY || choiceMode == CHOOSE_FLOOR || choiceMode == CHOOSE_STATUS) {
-        choiceTap(e->pos());
+        choiceTap(mp(e));
         return;
     }
-    if (missileRect.contains(e->pos())) {
+    if (missileRect.contains(mp(e))) {
         quickThrow();
         return;
     }
-    if (floorRect.contains(e->pos())) {
+    if (floorRect.contains(mp(e))) {
         stopTravel(QString());
         if (exploring) stopExplore(QString());
         openChoice(CHOOSE_FLOOR);
         return;
     }
-    if (soundRect.contains(e->pos())) {
+    if (soundRect.contains(mp(e))) {
         if (g_audio) {
             g_audio->setLevel((g_audio->level() + 1) % 4);     // off -> low -> medium -> loud
             if (g_audio->level() > 0) playSound(SND_CLICK);
@@ -1130,25 +1135,25 @@ void GameView::mouseReleaseEvent(QMouseEvent* e)
         }
         return;
     }
-    if (quitRect.contains(e->pos())) {
+    if (quitRect.contains(mp(e))) {
         saveGame();
         qApp->quit();
         return;
     }
     if (choiceMode) {
-        choiceTap(e->pos());
+        choiceTap(mp(e));
         return;
     }
     if (invOpen) {
-        inventoryTap(e->pos());
+        inventoryTap(mp(e));
         return;
     }
-    if (statusRect.contains(e->pos())) {
+    if (statusRect.contains(mp(e))) {
         stopTravel(QString());
         openChoice(CHOOSE_STATUS);
         return;
     }
-    if (modeRect.contains(e->pos())) {
+    if (modeRect.contains(mp(e))) {
         tapTopBar();
         return;
     }
@@ -1159,31 +1164,31 @@ void GameView::mouseReleaseEvent(QMouseEvent* e)
     }
     if (transT > 0.0f)
         return;
-    if (fightRect.contains(e->pos())) {
+    if (fightRect.contains(mp(e))) {
         toggleAutoFight();
         return;
     }
-    if (bagRect.contains(e->pos())) {
+    if (bagRect.contains(mp(e))) {
         openInventory();
         return;
     }
-    if (skillRect.contains(e->pos())) {
+    if (skillRect.contains(mp(e))) {
         openChoice(CHOOSE_SKILL);
         return;
     }
-    if (god > 0 && godRect.contains(e->pos())) {
+    if (god > 0 && godRect.contains(mp(e))) {
         godAction();
         return;
     }
-    if (hasSubButton() && subRect.contains(e->pos())) {
+    if (hasSubButton() && subRect.contains(mp(e))) {
         subAction();
         return;
     }
-    if (hasClassAction() && classRect.contains(e->pos())) {
+    if (hasClassAction() && classRect.contains(mp(e))) {
         classAction();
         return;
     }
-    if (lootRect.contains(e->pos())) {
+    if (lootRect.contains(mp(e))) {
         autoLoot = !autoLoot;
         lootSkip.clear();
         lootTarget = -1;
@@ -1191,7 +1196,7 @@ void GameView::mouseReleaseEvent(QMouseEvent* e)
         else { targetCell = -1; showMessage(QString::fromUtf8("หยุดเก็บไอเทม")); }
         return;
     }
-    if (exploreRect.contains(e->pos())) {
+    if (exploreRect.contains(mp(e))) {
         stopTravel(QString());
         if (exploring)
             stopExplore(QString::fromUtf8("หยุดสำรวจ"));
@@ -1199,13 +1204,13 @@ void GameView::mouseReleaseEvent(QMouseEvent* e)
             startExplore();
         return;
     }
-    if (stairsRect.contains(e->pos())) {
+    if (stairsRect.contains(mp(e))) {
         stopTravel(QString());
         travelToStairs();
         return;
     }
-    int wx = (int)(e->pos().x() + camX);
-    int wy = (int)(e->pos().y() + camY);
+    int wx = (int)(mp(e).x() + camX);
+    int wy = (int)(mp(e).y() + camY);
     if (wx < 0 || wy < 0)
         return;
     int cx = wx / TILE, cy = wy / TILE;
@@ -1256,11 +1261,12 @@ void GameView::tapTopBar()
 void GameView::paintEvent(QPaintEvent*)
 {
     QPainter p(this);
-    p.fillRect(rect(), Qt::black);
+    p.scale(zoom(), zoom());
+    p.fillRect(vrect(), Qt::black);
 
     if (!assetsOk) {
         p.setPen(Qt::white);
-        p.drawText(rect().adjusted(8, 8, -8, -8), Qt::AlignCenter | Qt::TextWordWrap, QString::fromUtf8("โหลดภาพไม่ได้: ") + assetDiag + assetError);
+        p.drawText(vrect().adjusted(8, 8, -8, -8), Qt::AlignCenter | Qt::TextWordWrap, QString::fromUtf8("โหลดภาพไม่ได้: ") + assetDiag + assetError);
         return;
     }
 
@@ -1268,7 +1274,7 @@ void GameView::paintEvent(QPaintEvent*)
     const int region = level->region() < REGIONS ? level->region() : REGIONS - 1;
     const int cx0 = (int)camX, cy0 = (int)camY;
     int firstX = cx0 / TILE - 1, firstY = cy0 / TILE - 1;
-    int lastX = (cx0 + width()) / TILE + 1, lastY = (cy0 + height()) / TILE + 1;
+    int lastX = (cx0 + vw()) / TILE + 1, lastY = (cy0 + vh()) / TILE + 1;
     if (firstX < 0) firstX = 0;
     if (firstY < 0) firstY = 0;
     if (lastX >= Level::WIDTH) lastX = Level::WIDTH - 1;
@@ -1293,7 +1299,7 @@ void GameView::paintEvent(QPaintEvent*)
 
     // terrain: one blit from the cache, or tile by tile if the cache failed
     if (cacheOk) {
-        QRect src(cx0, cy0, width(), height());
+        QRect src(cx0, cy0, vw(), vh());
         QRect inside = src.intersected(terrainCache.rect());
         if (!inside.isEmpty())
             p.drawPixmap(inside.x() - cx0, inside.y() - cy0, terrainCache,
@@ -1377,7 +1383,7 @@ void GameView::paintEvent(QPaintEvent*)
     if (transT > 0.0f) {
         int a = (int)(255 * transT / 0.5f);
         if (a > 255) a = 255;
-        p.fillRect(rect(), QColor(0, 0, 0, a));
+        p.fillRect(vrect(), QColor(0, 0, 0, a));
     }
     int t4 = clock.elapsed();
 
@@ -1505,8 +1511,8 @@ static QString tenths(int v)
 void GameView::drawHud(QPainter& p)
 {
     // top bar: HP bar | floor + level | fps | quit
-    p.fillRect(0, 0, width(), 34, QColor(0, 0, 0, 150));
-    modeRect = QRect(150, 0, width() - 220, 40);
+    p.fillRect(0, 0, vw(), 34, QColor(0, 0, 0, 150));
+    modeRect = QRect(150, 0, vw() - 220, 40);
     statusRect = QRect(0, 0, 148, 40);
     {
         const int bw = 136;
@@ -1522,31 +1528,31 @@ void GameView::drawHud(QPainter& p)
     drawCachedText(p, 0, QRect(152, 0, 260, 34),
                    QString::fromUtf8("ชั้น %1 · เลเวล %2 · ทอง %3").arg(depth).arg(heroLvl).arg(gold),
                    QColor(255, 230, 160), 16, true, Qt::AlignVCenter | Qt::AlignLeft);
-    drawCachedText(p, 10, QRect(width() - 262, 0, 80, 34), QString("%1 fps").arg(fps),
+    drawCachedText(p, 10, QRect(vw() - 262, 0, 80, 34), QString("%1 fps").arg(fps),
                    QColor(150, 150, 150), 12, false, Qt::AlignVCenter | Qt::AlignRight);
 
     // G: travel to another floor
-    floorRect = QRect(width() - 172, 0, 56, 44);
-    p.fillRect(QRect(width() - 168, 3, 52, 28), travelDepth > 0 ? QColor(150, 110, 20, 230) : QColor(60, 80, 60, 220));
-    drawCachedText(p, 5, QRect(width() - 168, 3, 52, 28),
+    floorRect = QRect(vw() - 172, 0, 56, 44);
+    p.fillRect(QRect(vw() - 168, 3, 52, 28), travelDepth > 0 ? QColor(150, 110, 20, 230) : QColor(60, 80, 60, 220));
+    drawCachedText(p, 5, QRect(vw() - 168, 3, 52, 28),
                    travelDepth > 0 ? QString::fromUtf8("→%1").arg(travelDepth) : QString::fromUtf8("ไปชั้น"),
                    Qt::white, 14, true, Qt::AlignCenter);
 
     // sound on/off (next to the fps counter)
-    soundRect = QRect(width() - 112, 0, 52, 44);
+    soundRect = QRect(vw() - 112, 0, 52, 44);
     {
         int lv = g_audio ? g_audio->level() : 0;
         bool on = lv > 0;
         static const char* LV[4] = { "เงียบ", "เบา", "กลาง", "ดัง" };
-        p.fillRect(QRect(width() - 108, 3, 44, 28), on ? QColor(40, 90, 120, 220) : QColor(70, 70, 70, 220));
-        drawCachedText(p, 40 + lv, QRect(width() - 108, 3, 44, 28), QString::fromUtf8(LV[lv]),
+        p.fillRect(QRect(vw() - 108, 3, 44, 28), on ? QColor(40, 90, 120, 220) : QColor(70, 70, 70, 220));
+        drawCachedText(p, 40 + lv, QRect(vw() - 108, 3, 44, 28), QString::fromUtf8(LV[lv]),
                        on ? Qt::white : QColor(170, 170, 170), 15, true, Qt::AlignCenter);
     }
 
     // quit button (top-right)
-    quitRect = QRect(width() - 60, 0, 60, 44);
-    p.fillRect(QRect(width() - 52, 3, 46, 28), QColor(120, 30, 30, 220));
-    drawCachedText(p, 1, QRect(width() - 52, 3, 46, 28), QString::fromUtf8("ออก"), Qt::white, 18, true,
+    quitRect = QRect(vw() - 60, 0, 60, 44);
+    p.fillRect(QRect(vw() - 52, 3, 46, 28), QColor(120, 30, 30, 220));
+    drawCachedText(p, 1, QRect(vw() - 52, 3, 46, 28), QString::fromUtf8("ออก"), Qt::white, 18, true,
                    Qt::AlignCenter);
 
     // speed numbers, only when switched on (tap the top bar)
@@ -1554,28 +1560,28 @@ void GameView::drawHud(QPainter& p)
         QString st = QString::fromUtf8("โหมด %1 · ms น้ำ %2 พื้น %3 หมอก %4 อักษร %5 คิด %6 · ก้าว %7 · ส.หมอก %8")
             .arg(perfMode).arg(tenths(sWater)).arg(tenths(sFloor)).arg(tenths(sFog)).arg(tenths(sHud))
             .arg(tenths(sLogic)).arg(sSteps).arg(sFogBuilds);
-        p.fillRect(0, 34, width(), 20, QColor(0, 0, 0, 130));
-        drawCachedText(p, 11, QRect(8, 34, width() - 16, 20), st, QColor(200, 200, 140), 12, false,
+        p.fillRect(0, 34, vw(), 20, QColor(0, 0, 0, 130));
+        drawCachedText(p, 11, QRect(8, 34, vw() - 16, 20), st, QColor(200, 200, 140), 12, false,
                        Qt::AlignVCenter | Qt::AlignLeft);
     }
 
     // action buttons (bottom-right, above the message line)
     int enemies = visibleEnemies();
-    fightRect = QRect(width() - 294, height() - 84, 92, 52);
+    fightRect = QRect(vw() - 294, vh() - 84, 92, 52);
     p.fillRect(fightRect.adjusted(2, 2, -2, -2),
                autoFight ? QColor(170, 90, 20, 230) : enemies > 0 ? QColor(150, 30, 30, 220) : QColor(60, 60, 60, 170));
     drawCachedText(p, 6, fightRect,
                    autoFight ? QString::fromUtf8("หยุดสู้") : enemies > 0 ? QString::fromUtf8("สู้ (%1)").arg(enemies)
                                                                            : QString::fromUtf8("สู้"),
                    enemies > 0 || autoFight ? Qt::white : QColor(150, 150, 150), 18, true, Qt::AlignCenter);
-    bagRect = QRect(4, height() - 84, 92, 52);
+    bagRect = QRect(4, vh() - 84, 92, 52);
     p.fillRect(bagRect.adjusted(2, 2, -2, -2), QColor(110, 80, 40, 220));
     drawCachedText(p, 19, bagRect, QString::fromUtf8("กระเป๋า"), Qt::white, 18, true, Qt::AlignCenter);
-    skillRect = QRect(98, height() - 84, 92, 52);
+    skillRect = QRect(98, vh() - 84, 92, 52);
     p.fillRect(skillRect.adjusted(2, 2, -2, -2), QColor(80, 60, 110, 220));
     drawCachedText(p, 20, skillRect, QString::fromUtf8("สกิล"), Qt::white, 18, true, Qt::AlignCenter);
     if (hasClassAction()) {
-        classRect = QRect(192, height() - 84, 92, 52);
+        classRect = QRect(192, vh() - 84, 92, 52);
         bool ready = heroClass == 3 || wandCharges > 0;
         p.fillRect(classRect.adjusted(2, 2, -2, -2), ready ? QColor(40, 90, 120, 230) : QColor(60, 60, 60, 170));
         QString lab = heroClass == 1 ? QString::fromUtf8("ไม้เวท %1/3").arg(wandCharges)
@@ -1585,14 +1591,14 @@ void GameView::drawHud(QPainter& p)
         classRect = QRect();
     }
     if (hasSubButton()) {
-        subRect = QRect(192, height() - (hasClassAction() ? 140 : 84), 92, 52);
+        subRect = QRect(192, vh() - (hasClassAction() ? 140 : 84), 92, 52);
         bool ready = subReady();
         p.fillRect(subRect.adjusted(2, 2, -2, -2), ready ? QColor(130, 50, 40, 235) : QColor(60, 60, 60, 170));
         drawCachedText(p, 41, subRect, subLabel(), ready ? Qt::white : QColor(170, 170, 170), 15, true, Qt::AlignCenter);
     } else {
         subRect = QRect();
     }
-    lootRect = QRect(5, height() - 142, 88, 50);
+    lootRect = QRect(5, vh() - 142, 88, 50);
     p.fillRect(lootRect.adjusted(2, 2, -2, -2), autoLoot ? QColor(40, 120, 60, 235) : QColor(60, 60, 60, 190));
     drawCachedText(p, 42 + (autoLoot ? 1 : 0), lootRect, autoLoot ? QString::fromUtf8("เก็บของ: เปิด") : QString::fromUtf8("เก็บของ"),
                    Qt::white, 14, true, Qt::AlignCenter);
@@ -1603,7 +1609,7 @@ void GameView::drawHud(QPainter& p)
         for (int i = 0; i < bag.size(); i++)
             if (isMissile(bag[i].kind)) { mk = i; break; }
         if (mk >= 0 && visibleEnemies() > 0) {
-            missileRect = QRect(width() - 118, height() - 142, 112, 50);
+            missileRect = QRect(vw() - 118, vh() - 142, 112, 50);
             p.fillRect(missileRect.adjusted(2, 2, -2, -2), QColor(120, 70, 30, 225));
             drawCachedText(p, 25, QRect(missileRect.left(), missileRect.top() + 2, missileRect.width(), 24),
                            QString::fromUtf8("ปา") + QString::fromUtf8(itemInfo(bag[mk].kind).name), Qt::white, 14, true, Qt::AlignCenter);
@@ -1612,7 +1618,7 @@ void GameView::drawHud(QPainter& p)
         }
     }
     if (god > 0) {
-        godRect = QRect(288, height() - 84, 56, 52);
+        godRect = QRect(288, vh() - 84, 56, 52);
         bool ok = piety >= godCost(god);
         p.fillRect(godRect.adjusted(2, 2, -2, -2), godT > 0 ? QColor(150, 60, 30, 235) : ok ? QColor(100, 70, 130, 235) : QColor(60, 60, 60, 170));
         drawCachedText(p, 22, QRect(godRect.left(), godRect.top() + 4, godRect.width(), 24), godName(god),
@@ -1622,8 +1628,8 @@ void GameView::drawHud(QPainter& p)
     } else {
         godRect = QRect();
     }
-    exploreRect = QRect(width() - 196, height() - 84, 92, 52);
-    stairsRect  = QRect(width() - 98, height() - 84, 92, 52);
+    exploreRect = QRect(vw() - 196, vh() - 84, 92, 52);
+    stairsRect  = QRect(vw() - 98, vh() - 84, 92, 52);
     p.fillRect(exploreRect.adjusted(2, 2, -2, -2), exploring ? QColor(150, 110, 20, 220) : QColor(40, 70, 110, 210));
     drawCachedText(p, 3, exploreRect, exploring ? QString::fromUtf8("หยุด") : QString::fromUtf8("สำรวจ"),
                    Qt::white, 18, true, Qt::AlignCenter);
@@ -1633,7 +1639,7 @@ void GameView::drawHud(QPainter& p)
                    stairsKnown ? Qt::white : QColor(150, 150, 150), 18, true, Qt::AlignCenter);
 
     // bottom line: message, or the hint
-    p.fillRect(0, height() - 26, width(), 26, QColor(0, 0, 0, 130));
+    p.fillRect(0, vh() - 26, vw(), 26, QColor(0, 0, 0, 130));
     QString text;
     QColor col;
     if (messageT > 0.0f) {
@@ -1649,7 +1655,7 @@ void GameView::drawHud(QPainter& p)
         else
             text = QString::fromUtf8("แตะพื้น = เดิน · แตะศัตรู = ตี · สู้ = ตีตัวใกล้สุด · แตะตัวละคร = ค้นหา/รอ");
     }
-    drawCachedText(p, 2, QRect(0, height() - 26, width(), 26), text, col, 15, false, Qt::AlignCenter);
+    drawCachedText(p, 2, QRect(0, vh() - 26, vw(), 26), text, col, 15, false, Qt::AlignCenter);
 }
 
 void GameView::closeEvent(QCloseEvent* e)
@@ -1781,7 +1787,7 @@ void GameView::drawAltar(QPainter& p, int cx0, int cy0)
         return;
     int c = level->altar;
     int x = (c % Level::WIDTH) * TILE - cx0, y = (c / Level::WIDTH) * TILE - cy0;
-    if (x < -TILE || y < -TILE || x > width() || y > height())
+    if (x < -TILE || y < -TILE || x > vw() || y > vh())
         return;
     float t = clock.elapsed() / 1000.0f;
     int a = 70 + (int)(60 * (0.5f + 0.5f * __builtin_sinf(t * 3.0f)));

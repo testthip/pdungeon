@@ -999,14 +999,14 @@ void GameView::drawFloats(QPainter& p, int cx0, int cy0)
 // sight of an enemy does not stall the N8 on Thai text layout.
 void GameView::warmText()
 {
-    if (!assetsOk || width() < 100)
+    if (!assetsOk || vw() < 100)
         return;
     if (warmStep >= MOB_TYPES + 12)
         warmChoiceCards();
     const int total = MOB_TYPES + 12;
     for (int k = 0; k < 2 && warmStep < total; k++, warmStep++) {
         int s = warmStep;
-        QRect mr(0, 0, width(), 26);
+        QRect mr(0, 0, vw(), 26);
         if (s < MOB_TYPES) {
             QColor col(255, 255, 140);
             textPixmap(QString::fromUtf8("เห็น %1!").arg(mobName(s)), col, mr.width(), mr.height(), 15, false,
@@ -1033,31 +1033,31 @@ void GameView::drawDeath(QPainter& p)
 {
     int a = (int)(deathT * 200);
     if (a > 190) a = 190;
-    p.fillRect(rect(), QColor(40, 0, 0, a));
+    p.fillRect(vrect(), QColor(40, 0, 0, a));
     if (deathT < 0.8f)
         return;
     QString who;
     killerText(who);
     if (won) {
-        drawCachedText(p, 7, QRect(0, height() / 2 - 70, width(), 50), QString::fromUtf8("ชัยชนะ!"),
+        drawCachedText(p, 7, QRect(0, vh() / 2 - 70, vw(), 50), QString::fromUtf8("ชัยชนะ!"),
                        QColor(255, 220, 90), 40, true, Qt::AlignCenter);
         QString w = QString::fromUtf8("%1 ผ่านครบ %2 ชั้น · เลเวล %3 · ฆ่าไป %4 ตัว · %5 เทิร์น")
             .arg(raceName(race) + (trait >= 0 ? QString::fromUtf8("·") + traitName(trait) : QString()))
             .arg(MAX_DEPTH).arg(heroLvl).arg(kills).arg(turns);
-        drawCachedText(p, 8, QRect(0, height() / 2 - 10, width(), 30), w, Qt::white, 17, false, Qt::AlignCenter);
+        drawCachedText(p, 8, QRect(0, vh() / 2 - 10, vw(), 30), w, Qt::white, 17, false, Qt::AlignCenter);
         if (deathT > 1.5f)
-            drawCachedText(p, 9, QRect(0, height() / 2 + 40, width(), 30), QString::fromUtf8("แตะจอเพื่อเริ่มใหม่"),
+            drawCachedText(p, 9, QRect(0, vh() / 2 + 40, vw(), 30), QString::fromUtf8("แตะจอเพื่อเริ่มใหม่"),
                            QColor(255, 230, 160), 18, true, Qt::AlignCenter);
         return;
     }
-    drawCachedText(p, 7, QRect(0, height() / 2 - 70, width(), 50), QString::fromUtf8("คุณตายแล้ว"),
+    drawCachedText(p, 7, QRect(0, vh() / 2 - 70, vw(), 50), QString::fromUtf8("คุณตายแล้ว"),
                    QColor(255, 90, 70), 36, true, Qt::AlignCenter);
     QString info = QString::fromUtf8("%1 ตายที่ชั้น %2 เพราะ%3 · เลเวล %4 · ฆ่าไป %5 ตัว · %6 เทิร์น")
         .arg(raceName(race) + (trait >= 0 ? QString::fromUtf8("·") + traitName(trait) : QString()))
         .arg(deathDepth).arg(who).arg(heroLvl).arg(kills).arg(turns);
-    drawCachedText(p, 8, QRect(0, height() / 2 - 10, width(), 30), info, Qt::white, 17, false, Qt::AlignCenter);
+    drawCachedText(p, 8, QRect(0, vh() / 2 - 10, vw(), 30), info, Qt::white, 17, false, Qt::AlignCenter);
     if (deathT > 1.5f)
-        drawCachedText(p, 9, QRect(0, height() / 2 + 40, width(), 30), QString::fromUtf8("แตะจอเพื่อเริ่มใหม่"),
+        drawCachedText(p, 9, QRect(0, vh() / 2 + 40, vw(), 30), QString::fromUtf8("แตะจอเพื่อเริ่มใหม่"),
                        QColor(255, 230, 160), 18, true, Qt::AlignCenter);
 }
 
