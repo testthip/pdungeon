@@ -12,7 +12,13 @@ Q_DECL_EXPORT int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);
     QDateTime now = QDateTime::currentDateTime();
-    Random::seed((unsigned int)now.toTime_t() * 1000u + (unsigned int)now.time().msec());
+    Random::seed((unsigned int)
+#if QT_VERSION >= 0x050800
+        now.toSecsSinceEpoch()
+#else
+        now.toTime_t()
+#endif
+        * 1000u + (unsigned int)now.time().msec());
 
     GameView view;
     view.setWindowTitle("PDungeon");

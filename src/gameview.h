@@ -7,6 +7,21 @@
 #include <QPixmap>
 #include <QImage>
 #include <QtCore/QTime>
+#include <QtCore/QElapsedTimer>
+
+// Qt4 / Qt5 / Qt6 compatibility helpers
+#include <QtCore/QtGlobal>
+#if QT_VERSION >= 0x050B00
+#define PD_TEXTW(fm, s) ((fm).horizontalAdvance(s))
+#else
+#define PD_TEXTW(fm, s) ((fm).width(s))
+#endif
+#if QT_VERSION >= 0x050D00
+#define PD_LSWAP(l, a, b) ((l).swapItemsAt((a), (b)))
+#else
+#define PD_LSWAP(l, a, b) ((l).swap((a), (b)))
+#endif
+
 #include <QtCore/QPoint>
 #include <QtCore/QRect>
 #include <QtCore/QString>
@@ -562,7 +577,7 @@ public:
 
     QRect quitRect;
     QRect soundRect;
-    QTime clock;
+    QElapsedTimer clock;
     int lastMs;
     int frames, fps, fpsMs;
     QRect modeRect;

@@ -449,7 +449,7 @@ void GameView::vsTurn(float time)
         if (near.isEmpty()) continue;
         for (int a = 0; a < near.size(); a++)
             for (int b = a + 1; b < near.size(); b++)
-                if (cheb(v[near[b]].pos, me) < cheb(v[near[a]].pos, me)) near.swap(a, b);
+                if (cheb(v[near[b]].pos, me) < cheb(v[near[a]].pos, me)) PD_LSWAP(near, a, b);
         if (w == 0) {                                   // whip: everything around
             int r = L >= 6 ? 2 : 1;
             int dmg = (int)((3 + 2 * L + hl / 2) * mul);

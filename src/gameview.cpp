@@ -1415,7 +1415,7 @@ static QString wrapText(const QString& s, const QFontMetrics& fm, int w)
         // a hard line break
         int nl = s.indexOf(QChar('\n'), start);
         int end = nl < 0 ? n : nl;
-        if (fm.width(s.mid(start, end - start)) <= w) {
+        if (PD_TEXTW(fm, s.mid(start, end - start)) <= w) {
             out += s.mid(start, end - start);
             if (nl < 0) break;
             out += QChar('\n');
@@ -1426,7 +1426,7 @@ static QString wrapText(const QString& s, const QFontMetrics& fm, int w)
         int lo = 1, hi = end - start;
         while (lo < hi) {
             int mid = (lo + hi + 1) / 2;
-            if (fm.width(s.mid(start, mid)) <= w) lo = mid; else hi = mid - 1;
+            if (PD_TEXTW(fm, s.mid(start, mid)) <= w) lo = mid; else hi = mid - 1;
         }
         int cut = start + lo;                          // break before s[cut]
         int sp = s.lastIndexOf(QChar(' '), cut - 1);
