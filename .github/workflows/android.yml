@@ -9,6 +9,9 @@ env:
   QT_VERSION: 6.8.1
   NDK_VERSION: 26.1.10909125
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-24.04
@@ -64,3 +67,11 @@ jobs:
         with:
           name: PDungeon-apk
           path: build/android-build/build/outputs/apk/**/*.apk
+
+      - name: Publish to Releases (direct APK download)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: PDungeon latest APK
+          prerelease: true
+          files: build/android-build/build/outputs/apk/debug/*.apk
