@@ -32,7 +32,7 @@ GameView::GameView(QWidget* parent)
       level(0), depth(0), battleMode(false), battleT(0), battleDrop(0), vsPending(0), autoLoot(false), lootTarget(-1),
       assetsOk(false), cacheOk(false),
       targetCell(-1), exploring(false),
-      waterT(0.0f), camX(0.0f), camY(0.0f), manualCam(false), mapZoom(1.0f), pinching(false), pinchStartDist(0), pinchStartZoom(1),
+      waterT(0.0f), titleOpen(true), hasSave(false), titleT(0), classSel(0), titleBtnN(0), camX(0.0f), camY(0.0f), manualCam(false), mapZoom(1.0f), pinching(false), pinchStartDist(0), pinchStartZoom(1),
       pressed(false), dragging(false),
       transT(0.0f), searchT(0.0f), messageT(0.0f),
       lastMs(0), frames(0), fps(0), fpsMs(0),
@@ -85,8 +85,10 @@ GameView::GameView(QWidget* parent)
 
     levels.fill(0, MAX_DEPTH + 1);
     saveAcc = 0.0f;
-    if (!loadGame())
+    hasSave = loadGame();
+    if (!hasSave)
         newGame();
+    titleOpen = true;
 
     clock.start();
     startTimer(30);
@@ -935,6 +937,9 @@ void GameView::search()
 
 void GameView::tick(float dt)
 {
+    titleT += dt;
+    if (titleOpen)
+        return;
     waterT += dt;
     keeperT += dt;
     if (transT > 0.0f) transT -= dt;
@@ -1161,6 +1166,10 @@ void GameView::mouseReleaseEvent(QMouseEvent* e)
     pressed = false;
     if (dragging)
         return;
+    if (titleOpen) {
+        titleTap(mp(e));
+        return;
+    }
     // full-screen panels sit on top of the top bar: their own buttons (e.g. "close") come first
     if (choiceMode == CHOOSE_ALCHEMY || choiceMode == CHOOSE_FLOOR || choiceMode == CHOOSE_STATUS) {
         choiceTap(mp(e));
@@ -1325,6 +1334,10 @@ void GameView::paintEvent(QPaintEvent*)
         return;
     }
 
+    if (titleOpen) {
+        drawTitle(p);
+        return;
+    }
     p.save();
     p.scale(mapZoom, mapZoom);
     int t0 = clock.elapsed();
@@ -1732,7 +1745,8 @@ void GameView::drawHud(QPainter& p)
 
 void GameView::closeEvent(QCloseEvent* e)
 {
-    saveGame();
+    if (!(titleOpen && !hasSave))
+        saveGame();
     QWidget::closeEvent(e);
 }
 

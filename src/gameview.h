@@ -456,6 +456,19 @@ private:
     void brewPotion();
     int  seedCount(int kind) const;
     void placePot();
+    // title screen + hero select (M7c)
+    bool titleOpen, hasSave;
+    float titleT;
+    int classSel;
+    Sheet classPrev[4];
+    QRect titleBtn[3];
+    int titleBtnId[3];
+    int titleBtnN;
+    QRect classTab[4], classGoRect;
+    void drawTitle(QPainter& p);
+    void titleTap(const QPoint& pt);
+    void drawClassSelect(QPainter& p);
+    bool classSelectTap(const QPoint& pt);
     bool altarMode;                      // the god menu was opened at an altar (can change god)
     int travelDepth, travelTries;        // G: walking to another floor on its own
     QRect floorRect;

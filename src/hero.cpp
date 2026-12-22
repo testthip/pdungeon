@@ -11,6 +11,8 @@
 #include "rng.h"
 
 #include <QPainter>
+#include <QApplication>
+#include <QtCore/qmath.h>
 #include <QtCore/QFile>
 #include <QtCore/QDataStream>
 
@@ -983,6 +985,10 @@ void GameView::drawChoice(QPainter& p)
         drawTestPanel(p);
         return;
     }
+    if (choiceMode == CHOOSE_CLASS) {
+        drawClassSelect(p);
+        return;
+    }
     p.fillRect(vrect(), QColor(0, 0, 0, 190));
     QString title, sub;
     if (choiceMode == CHOOSE_VS) {
@@ -1078,8 +1084,10 @@ void GameView::choiceTap(const QPoint& pt)
             choiceMode = 0;
         return;
     }
+    if (choiceMode == CHOOSE_CLASS && classSelectTap(pt))
+        return;
     for (int i = 0; i < choiceOpts.size(); i++) {
-        if (!choiceRect(i).contains(pt))
+        if (choiceMode == CHOOSE_CLASS || !choiceRect(i).contains(pt))
             continue;
         int v = choiceOpts[i];
         if (choiceMode == CHOOSE_NPC) {
@@ -1227,4 +1235,157 @@ QString GameView::bonesText(int info) const
 {
     return QString::fromUtf8("ซากของ%1 เลเวล %2 ผู้มาก่อนคุณ")
         .arg(raceName(info / 1000)).arg(info % 1000);
+}
+
+
+// ------------------------------------------------------------------ title + hero select (M7c)
+
+static void drawBtn(QPainter& p, const QRect& r, const QColor& bg, const QColor& edge)
+{
+    p.fillRect(r, bg);
+    p.setPen(edge);
+    p.drawRect(r.adjusted(0, 0, -1, -1));
+}
+
+void GameView::drawTitle(QPainter& p)
+{
+    const int W = vw(), H = vh();
+    p.fillRect(vrect(), QColor(8, 6, 6));
+    // a pair of red eyes watching from the dark, blinking now and then
+    {
+        float ph = titleT - (int)(titleT / 5.0f) * 5.0f;
+        bool blink = ph > 4.7f;
+        int ex = W / 2, ey = H / 5 + 40;
+        float glow = 0.75f + 0.25f * qSin(titleT * 2.0f);
+        for (int s = -1; s <= 1; s += 2) {
+            int x = ex + s * 34;
+            if (blink) { p.fillRect(x - 12, ey, 24, 3, QColor(200, 30, 20)); continue; }
+            p.fillRect(x - 14, ey - 8, 28, 16, QColor(90, 10, 10, (int)(120 * glow)));
+            p.fillRect(x - 10, ey - 5, 20, 10, QColor(230, 35, 25));
+            p.fillRect(x - 5, ey - 3, 10, 6, QColor(255, 150, 110));
+        }
+    }
+    drawCachedText(p, 0, QRect(0, H / 5 + 70, W, 60), QString::fromUtf8("PDungeon"), QColor(255, 210, 110), 46, true, Qt::AlignCenter);
+    drawCachedText(p, 1, QRect(0, H / 5 + 128, W, 28), QString::fromUtf8("ดันเจียนพิกเซล"), QColor(190, 170, 140), 16, false, Qt::AlignCenter);
+
+    titleBtnN = 0;
+    if (hasSave) titleBtnId[titleBtnN++] = 0;
+    titleBtnId[titleBtnN++] = 1;
+    titleBtnId[titleBtnN++] = 2;
+    int bw = W < 420 ? W - 60 : 340, bh = 54, gap = 14;
+    int y0 = H / 2 + 20;
+    if (H < 420) { y0 = H / 5 + 168; bh = 44; gap = 8; }
+    for (int i = 0; i < titleBtnN; i++) {
+        QRect r((W - bw) / 2, y0 + i * (bh + gap), bw, bh);
+        titleBtn[i] = r;
+        int id = titleBtnId[i];
+        QString t = id == 0 ? QString::fromUtf8("เล่นต่อ") : id == 1 ? QString::fromUtf8("เข้าดันเจียนใหม่") : QString::fromUtf8("ออก");
+        if (id == 0) drawBtn(p, r, QColor(150, 100, 30), QColor(255, 210, 110));
+        else if (id == 1) drawBtn(p, r, QColor(60, 46, 30), QColor(150, 120, 70));
+        else drawBtn(p, r, QColor(60, 24, 24), QColor(140, 60, 60));
+        drawCachedText(p, 2 + i, r, t, QColor(255, 240, 210), 20, true, Qt::AlignCenter);
+    }
+    drawCachedText(p, 6, QRect(0, H - 34, W, 24), QString::fromUtf8("PDungeon 0.7 · ภาคแปลงจาก Pixel Dungeon"), QColor(120, 110, 95), 12, false, Qt::AlignCenter);
+}
+
+void GameView::titleTap(const QPoint& pt)
+{
+    for (int i = 0; i < titleBtnN; i++) {
+        if (!titleBtn[i].contains(pt))
+            continue;
+        int id = titleBtnId[i];
+        if (id == 0) {
+            titleOpen = false;
+        } else if (id == 1) {
+            titleOpen = false;
+            hasSave = false;
+            newGame();
+        } else {
+            if (hasSave) saveGame();
+            qApp->quit();
+        }
+        return;
+    }
+}
+
+void GameView::drawClassSelect(QPainter& p)
+{
+    static const char* F[4] = { "warrior", "mage", "rogue", "ranger" };
+    for (int i = 0; i < 4; i++)
+        if (classPrev[i].isNull())
+            classPrev[i].load(QString(":/assets/%1.png").arg(F[i]), 12, 15, SCALE, QRect(0, 0, 252, 105));
+    if (classSel < 0 || classSel >= CLASS_COUNT) classSel = 0;
+    const int W = vw(), H = vh();
+    const bool land = W > H * 1.2;
+    p.fillRect(vrect(), QColor(10, 8, 8));
+    drawCachedText(p, 0, QRect(0, 14, W, 34), QString::fromUtf8("เลือกฮีโร่"), QColor(255, 230, 160), 22, true, Qt::AlignCenter);
+
+    // class tabs along the bottom
+    int tabH = 62, tabGap = 6;
+    int tabW = (W - 20 - tabGap * 3) / 4;
+    int tabY = H - tabH - 8;
+    for (int i = 0; i < 4; i++) {
+        QRect r(10 + i * (tabW + tabGap), tabY, tabW, tabH);
+        classTab[i] = r;
+        bool sel = i == classSel;
+        drawBtn(p, r, sel ? QColor(90, 66, 34) : QColor(40, 32, 24), sel ? QColor(255, 210, 110) : QColor(100, 80, 50));
+        const Sheet& sh = classPrev[i];
+        if (!sh.isNull()) sh.draw(p, r.left() + 6, r.top() + (tabH - sh.frameH()) / 2, 0);
+        drawCachedText(p, 1 + i, QRect(r.left() + 36, r.top(), r.width() - 38, r.height()), className(i),
+                       sel ? QColor(255, 230, 160) : QColor(190, 175, 150), 15, true, Qt::AlignCenter);
+    }
+
+    // preview sprite, name, description
+    int top = 56;
+    int goH = 50;
+    QRect spriteArea, textArea;
+    if (land) {
+        spriteArea = QRect(10, top, W / 2 - 20, tabY - top - 44);
+        textArea = QRect(W / 2 + 10, top + 6, W / 2 - 20, tabY - top - goH - 24);
+        classGoRect = QRect(W / 2 + 10, tabY - goH - 8, W / 2 - 20, goH);
+    } else {
+        classGoRect = QRect(30, tabY - goH - 12, W - 60, goH);
+        textArea = QRect(24, classGoRect.top() - 150, W - 48, 140);
+        spriteArea = QRect(10, top, W - 20, textArea.top() - top - 46);
+    }
+    const Sheet& ps = classPrev[classSel];
+    if (!ps.isNull()) {
+        int s = qMin(spriteArea.width() / ps.frameW(), spriteArea.height() / ps.frameH());
+        if (s < 1) s = 1;
+        if (s > 9) s = 9;
+        p.fillRect(QRect(spriteArea.center().x() - ps.frameW() * s / 2 - 12, spriteArea.center().y() - ps.frameH() * s / 2 - 12,
+                         ps.frameW() * s + 24, ps.frameH() * s + 24), QColor(30, 24, 18));
+        p.save();
+        p.translate(spriteArea.center().x() - ps.frameW() * s / 2, spriteArea.center().y() - ps.frameH() * s / 2);
+        p.scale(s, s);
+        ps.draw(p, 0, 0, 0);
+        p.restore();
+    }
+    const Perk& pk = CLASSES[classSel];
+    if (land) {
+        drawCachedText(p, 6, QRect(spriteArea.left(), spriteArea.bottom() + 4, spriteArea.width(), 34), QString::fromUtf8(pk.name),
+                       QColor(255, 220, 120), 22, true, Qt::AlignCenter);
+        drawCachedText(p, 7, textArea, QString::fromUtf8(pk.desc), QColor(230, 220, 200), 16, false, Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap);
+    } else {
+        drawCachedText(p, 6, QRect(textArea.left(), spriteArea.bottom() + 6, textArea.width(), 34), QString::fromUtf8(pk.name),
+                       QColor(255, 220, 120), 24, true, Qt::AlignCenter);
+        drawCachedText(p, 7, textArea, QString::fromUtf8(pk.desc), QColor(230, 220, 200), 16, false, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap);
+    }
+    drawBtn(p, classGoRect, QColor(150, 100, 30), QColor(255, 210, 110));
+    drawCachedText(p, 8, classGoRect, QString::fromUtf8("ลงดันเจียน"), QColor(255, 245, 220), 20, true, Qt::AlignCenter);
+}
+
+bool GameView::classSelectTap(const QPoint& pt)
+{
+    for (int i = 0; i < 4; i++)
+        if (classTab[i].contains(pt)) {
+            classSel = i;
+            return true;
+        }
+    if (classGoRect.contains(pt)) {
+        applyClass(classSel);
+        openChoice(CHOOSE_RACE);
+        return true;
+    }
+    return true;      // taps elsewhere do nothing
 }
