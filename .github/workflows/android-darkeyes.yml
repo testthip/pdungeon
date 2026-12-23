@@ -1,0 +1,83 @@
+name: Build DarkEyes APK
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'darkeyes/**', '.github/workflows/android-darkeyes.yml' ]
+  workflow_dispatch:
+
+env:
+  QT_VERSION: 6.8.1
+  NDK_VERSION: 26.1.10909125
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Qt (desktop host tools)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          dir: ${{ runner.temp }}
+          cache: true
+
+      - name: Qt (Android arm64)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: all_os
+          target: android
+          arch: android_arm64_v8a
+          dir: ${{ runner.temp }}
+          cache: true
+
+      - name: Android NDK
+        run: |
+          SDKM=$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager
+          yes | $SDKM --licenses > /dev/null || true
+          $SDKM "ndk;${NDK_VERSION}" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Configure
+        run: |
+          QT=${{ runner.temp }}/Qt/${QT_VERSION}
+          export ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}
+          $QT/android_arm64_v8a/bin/qt-cmake -S darkeyes -B build \
+            -DQT_HOST_PATH=$QT/gcc_64 \
+            -DANDROID_SDK_ROOT=$ANDROID_SDK_ROOT \
+            -DANDROID_NDK_ROOT=$ANDROID_NDK_ROOT \
+            -DQT_ANDROID_BUILD_ALL_ABIS=OFF
+
+      - name: Use fixed debug keystore
+        run: |
+          mkdir -p ~/.android
+          cp ci/debug.keystore ~/.android/debug.keystore
+
+      - name: Build APK
+        run: cmake --build build --target apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DarkEyes-apk
+          path: build/android-build/build/outputs/apk/**/*.apk
+
+      - name: Publish to Releases (direct APK download)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: darkeyes
+          name: DarkEyes latest APK
+          prerelease: true
+          files: build/android-build/build/outputs/apk/debug/*.apk

@@ -3,6 +3,7 @@ name: Build Android APK
 on:
   push:
     branches: [ main ]
+    paths-ignore: [ 'darkeyes/**', '.github/workflows/android-darkeyes.yml' ]
   workflow_dispatch:
 
 env:
